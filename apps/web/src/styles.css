@@ -195,15 +195,17 @@
   box-shadow: var(--shadow-card);
 }
 
+.surface:has(.surface-open) {
+  @variant hover {
+    background: color-mix(in srgb, var(--primary) 3%, var(--card));
+  }
+}
+
 .surface-open {
   position: absolute;
   inset: 0;
   border-radius: 1rem;
   outline: none;
-
-  @variant hover {
-    background: color-mix(in srgb, var(--primary) 3%, transparent);
-  }
 }
 
 .surface-open:active {
