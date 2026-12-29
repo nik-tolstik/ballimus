@@ -13,6 +13,12 @@ const themes = [
   { value: 'system', label: 'Авто', icon: Monitor },
 ]
 
+const actionRowClass = [
+  'h-16 justify-start gap-3 px-3.5 text-[15px] transition-colors',
+  'rounded-none first:rounded-t-[inherit] last:rounded-b-[inherit] focus-visible:ring-inset',
+  'hover:bg-primary/5 dark:hover:bg-primary/10 active:bg-primary/10 active:not-aria-[haspopup]:translate-y-0',
+].join(' ')
+
 interface ActionsPanelProps {
   readonly canManageAdmins: boolean
   readonly canSendWeather: boolean
@@ -42,19 +48,19 @@ export function ActionsPanel({ canManageAdmins, canSendWeather, weatherPending, 
         ))}
       </ToggleGroup>
     </div>
-    {canSendWeather || canManageAdmins ? <div className="surface flex flex-col px-1">
-      {canSendWeather ? <Button type="button" variant="ghost" className="h-16 justify-start gap-3 text-[15px]" disabled={weatherPending} onClick={onSendWeather}>
+    {canSendWeather || canManageAdmins ? <div className="surface flex flex-col overflow-hidden">
+      {canSendWeather ? <Button type="button" variant="ghost" className={actionRowClass} disabled={weatherPending} onClick={onSendWeather}>
         <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary"><CloudSun className="size-5" /></span>
         Отправить погоду
-        <Send className="ml-auto text-muted-foreground" />
+        <Send className="ml-auto text-muted-foreground transition-colors group-hover/button:text-primary" />
       </Button> : null}
-      {canManageAdmins && canSendWeather ? <div className="mr-3 ml-[58px] h-px bg-border" /> : null}
+      {canManageAdmins && canSendWeather ? <div className="mr-4 ml-[62px] h-px bg-border" /> : null}
       {canManageAdmins ? <Sheet>
         <SheetTrigger asChild>
-          <Button type="button" variant="ghost" className="h-16 justify-start gap-3 text-[15px]">
+          <Button type="button" variant="ghost" className={actionRowClass}>
             <span className="grid size-9 place-items-center rounded-lg bg-chart-4/10 text-chart-4"><UserRoundCog className="size-5" /></span>
             Администраторы
-            <ChevronRight className="ml-auto size-5 text-muted-foreground" />
+            <ChevronRight className="ml-auto size-5 text-muted-foreground transition-colors group-hover/button:text-primary" />
           </Button>
         </SheetTrigger>
         <SheetContent side="bottom" className="mx-auto max-h-[92svh] w-full max-w-[480px] gap-0 rounded-t-2xl p-0" aria-describedby={undefined}>
