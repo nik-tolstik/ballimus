@@ -2,7 +2,7 @@ node_modules/
 dist/
 coverage/
 .vercel/
-.worktrees/
+/.worktrees/
 *.tsbuildinfo
 .env
 .env.*

@@ -36,9 +36,9 @@ node apps/api/dist/telegram/webhook-config-cli.js --url https://<production-api>
 
 Do not run this step without authorization for that production webhook change. The command registers only `poll` and `poll_answer` updates and never prints the bot token or derived secret.
 
-## Normal releases after FBOT-20
+## Normal releases
 
-The FBOT-20 legacy-card migration and cleanup were one-time work. Do not rerun legacy-card cleanup or restore the removed legacy callback webhook. The maintained webhook accepts native poll updates only.
+The legacy-card migration and cleanup were one-time work. Do not rerun legacy-card cleanup or restore the removed legacy callback webhook. The maintained webhook accepts native poll updates only.
 
 If Railway CLI or its API is temporarily unavailable, do not substitute a global v4 CLI or an internal region ID. Retry after the service recovers, preserving the same checked-out commit and release order.
 

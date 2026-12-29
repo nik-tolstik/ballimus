@@ -3,7 +3,6 @@
   "verdict": "Ready to merge",
   "scope": {
     "base": "fa57105b2401151e92d446bb3c0d0a4f707fa108",
-    "branch": "vibegame/fbot-34-archive-polls-and-align-poll-actions",
     "head_sha": "fa57105b2401151e92d446bb3c0d0a4f707fa108",
     "pr_url": null,
     "files_changed": 24
@@ -28,8 +27,7 @@
   "deployment_notes": [],
   "residual_risks": [
     {
-      "item": "Hidden legacy republish routes remain executable for one transition release.",
-      "tracking_issue": "FBOT-35"
+      "item": "Hidden legacy republish routes remain executable for one transition release."
     }
   ],
   "testing_gaps": [],
@@ -52,6 +50,5 @@
       "pnpm api:contracts:check is incompatible with Node.js v24.19.0 because spawnSync pnpm.cmd returns EINVAL; direct OpenAPI and client generation passed."
     ]
   },
-  "artifact_path": "docs/ce-code-review/2026-08-25-fbot-34",
-  "run_id": "2026-08-25-fbot-34"
+  "artifact_path": "docs/ce-code-review/2026-08-25-poll-archive"
 }
