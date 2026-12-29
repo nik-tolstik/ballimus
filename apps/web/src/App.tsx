@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { CloudSun, RotateCw, TriangleAlert } from 'lucide-react'
+import { RotateCw, TriangleAlert } from 'lucide-react'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import {
+  createIdempotencyKey as requestKey,
   getErrorCode,
   getErrorStatus,
   getListOwnerMatchesQueryKey,
@@ -19,6 +20,7 @@ import {
   useListOwnerMatches,
   useListOwnerPolls,
   useListOwnerVenues,
+  useGetMiniAppSession,
   useSendCurrentWeather,
   useUpdateOwnerMatch,
   useUpdateOwnerPollNotificationSettings,
@@ -27,28 +29,22 @@ import {
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { ActionsPanel } from '@/components/football/actions-panel'
 import { ConfirmationSheet } from '@/components/football/confirmation-sheet'
 import { MatchesPanel } from '@/components/football/panels'
 import { PollsPanel } from '@/components/football/polls-panel'
 import { StateScreen } from '@/components/football/state-screen'
 import { TabBar, type Tab } from '@/components/football/navigation'
-import { ThemeToggle } from '@/components/football/theme-toggle'
 import { VenuesPanel } from '@/components/football/venues-panel'
 import type { EditorValues } from '@/components/football/match-editor'
-import type { PollEditorValues } from '@/components/football/poll-editor'
+import { pollRequest, type PollEditorValues } from '@/components/football/poll-editor'
 import type { VenueFormValues } from '@/components/football/venue-form'
-import { applicationBrand } from '@/brand'
 import { normalizeMatch, normalizeVenue, type NormalizedMatch, type NormalizedVenue } from './normalize'
 import { useTelegramWebApp, type TelegramSession } from './telegram'
 
 interface AppProps { readonly telegramSession?: TelegramSession }
 type AuthFailure = 'unauthorized' | 'expired' | undefined
 const POLL_RESULTS_REFRESH_INTERVAL_MS = 3_000
-
-function requestKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  return `football-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
-}
 
 function errorMessage(error: unknown): string {
   if (getErrorCode(error) === 'VENUE_IN_USE') return 'Нельзя удалить площадку: она используется в существующем матче.'
@@ -80,7 +76,13 @@ export function App({ telegramSession }: AppProps = {}) {
   const [conflict, setConflict] = useState('')
   const [authFailure, setAuthFailure] = useState<AuthFailure>()
   const [weatherConfirmationOpen, setWeatherConfirmationOpen] = useState(false)
-  const queryEnabled = session.status === 'ready' && session.initData !== undefined && authFailure === undefined
+  const sessionReady = session.status === 'ready' && session.initData !== undefined
+  const accessQuery = useGetMiniAppSession({ query: { enabled: sessionReady, refetchOnWindowFocus: true } })
+  const role = accessQuery.data?.role
+  // A newly deployed frontend can still run against an older, owner-only API.
+  const legacyApi = getErrorStatus(accessQuery.error) === 404
+  const canManageAdmins = role === 'owner'
+  const queryEnabled = sessionReady && authFailure === undefined && (role === 'owner' || role === 'admin' || legacyApi)
   const matchesQuery = useListOwnerMatches(undefined, { query: { enabled: queryEnabled } })
   const archivedMatchesQuery = useListOwnerMatches({ archived: true }, { query: { enabled: queryEnabled } })
   const pollsQuery = useListOwnerPolls(undefined, { query: { enabled: queryEnabled, refetchInterval: tab === 'polls' ? POLL_RESULTS_REFRESH_INTERVAL_MS : false, refetchOnWindowFocus: true } })
@@ -113,34 +115,56 @@ export function App({ telegramSession }: AppProps = {}) {
   const updateMatchMutation = useUpdateOwnerMatch(mutationOptions)
   const archiveMatchMutation = useArchiveOwnerMatch(mutationOptions)
   const deleteArchivedMatchMutation = useDeleteArchivedOwnerMatch(mutationOptions)
-  const weatherMutation = useSendCurrentWeather({ mutation: { onError: handleMutationError } })
+  const weatherMutation = useSendCurrentWeather({ mutation: {
+    onError: handleMutationError,
+    onSuccess: () => toast.success('Погода отправлена.'),
+  } })
   const createVenueMutation = useCreateOwnerVenue(mutationOptions)
   const updateVenueMutation = useUpdateOwnerVenue(mutationOptions)
   const deleteVenueMutation = useDeleteOwnerVenue(mutationOptions)
 
-  const queryAuthFailure = [matchesQuery.error, archivedMatchesQuery.error, pollsQuery.error, archivedPollsQuery.error, venuesQuery.error].map(authFailureFor).find((value) => value !== undefined)
+  const queryAuthFailure = [accessQuery.error, matchesQuery.error, archivedMatchesQuery.error, pollsQuery.error, archivedPollsQuery.error, venuesQuery.error].map(authFailureFor).find((value) => value !== undefined)
   const effectiveAuthFailure = authFailure ?? queryAuthFailure
   if (session.status === 'loading') return <StateScreen kind="loading" title="Подготавливаем команду" copy="Подключаемся к Telegram…" />
   if (session.status === 'outside-telegram') return <StateScreen kind="outside" title="Откройте приложение в Telegram" copy="Это закрытое мини-приложение. Запустите его из Telegram." />
-  if (session.status === 'unauthorized' || effectiveAuthFailure === 'unauthorized') return <StateScreen kind="unauthorized" title="Нужен доступ владельца" copy="У этого аккаунта Telegram нет прав на управление командой." action={<Button onClick={() => window.location.reload()}><RotateCw data-icon="inline-start" />Перезагрузить</Button>} />
   if (effectiveAuthFailure === 'expired') return <StateScreen kind="unauthorized" title="Сессия Telegram истекла" copy="Закройте это окно и заново откройте Mini App из Telegram." />
   if (session.status === 'error') return <StateScreen kind="error" title="Не удалось запустить Telegram" copy={session.reason ?? 'Telegram не смог запустить мини-приложение.'} />
+  if (session.status === 'unauthorized' || effectiveAuthFailure === 'unauthorized' || role === 'guest') {
+    return <StateScreen
+      kind="unauthorized"
+      title="Нужен доступ администратора"
+      copy="Попросите владельца Ballimus назначить вас администратором."
+      action={<>
+        {role === 'guest' ? <p className="text-sm text-muted-foreground">Ваш Telegram ID <span className="select-all font-semibold tabular-nums text-foreground">{accessQuery.data?.telegramUserId}</span></p> : null}
+        <Button onClick={() => window.location.reload()}><RotateCw data-icon="inline-start" />Перезагрузить</Button>
+      </>}
+    />
+  }
+  if (accessQuery.isLoading) return <StateScreen kind="loading" title="Загружаем данные" copy="Проверяем доступ…" />
+  if (accessQuery.isError && !legacyApi && role === undefined) return <StateScreen kind="error" title="Не удалось проверить доступ" copy="Попробуйте ещё раз." action={<Button onClick={() => void accessQuery.refetch()}>Повторить</Button>} />
 
-  const handleCreateMatch = (values: EditorValues) => createMatchMutation.mutate({ data: matchRequest(values), headers: { 'Idempotency-Key': requestKey() } }, { onSuccess: () => { invalidateMatches(); toast.success('Карточка матча отправлена в Telegram.') } })
-  const handleCreatePoll = (values: PollEditorValues) => createPollMutation.mutate({
-    data: {
-      question: values.question.trim(),
-      options: values.options.map((option) => ({ text: option.text.trim(), notificationEnabled: option.notificationEnabled })),
-      notificationThreshold: values.notificationThreshold === null ? null : Number(values.notificationThreshold),
-      allowsMultipleAnswers: values.allowsMultipleAnswers,
-    },
-    headers: { 'Idempotency-Key': requestKey() },
-  }, { onSuccess: (response) => {
-    invalidatePolls()
-    if (response.poll.publicationState === 'published') toast.success('Опрос отправлен в Telegram.')
-    else if (response.poll.publicationState === 'failed') toast.error('Не удалось опубликовать опрос. Проверьте General.')
-    else toast.warning('Telegram не подтвердил отправку. Проверьте General.')
-  } })
+  const handleCreateMatch = async (values: EditorValues, key: string): Promise<boolean> => {
+    try {
+      await createMatchMutation.mutateAsync({ data: matchRequest(values), headers: { 'Idempotency-Key': key } })
+      invalidateMatches()
+      toast.success('Матч создан.')
+      return true
+    } catch {
+      return false
+    }
+  }
+  const handleCreatePoll = async (values: PollEditorValues, key: string): Promise<boolean> => {
+    try {
+      const { poll } = await createPollMutation.mutateAsync({ data: pollRequest(values), headers: { 'Idempotency-Key': key } })
+      invalidatePolls()
+      if (poll.publicationState === 'published') toast.success('Опрос отправлен в Telegram.')
+      else if (poll.publicationState === 'failed') toast.error('Не удалось опубликовать опрос. Проверьте General.')
+      else toast.warning('Telegram не подтвердил отправку. Проверьте General.')
+      return true
+    } catch {
+      return false
+    }
+  }
   const handleUpdatePollNotificationSettings = async (pollId: string, notificationEnabled: readonly boolean[]): Promise<boolean> => {
     try {
       await updatePollNotificationSettingsMutation.mutateAsync({
@@ -176,7 +200,17 @@ export function App({ telegramSession }: AppProps = {}) {
       return false
     }
   }
-  const handleUpdateMatch = (match: NormalizedMatch, values: EditorValues) => updateMatchMutation.mutate({ id: match.id, data: matchRequest(values), headers: { 'Idempotency-Key': requestKey(), 'If-Match': String(match.version) } }, { onSuccess: () => { setConflict(''); invalidateMatches(); toast.success('Карточка матча обновлена.') } })
+  const handleUpdateMatch = async (match: NormalizedMatch, values: EditorValues, key: string): Promise<boolean> => {
+    try {
+      await updateMatchMutation.mutateAsync({ id: match.id, data: matchRequest(values), headers: { 'Idempotency-Key': key, 'If-Match': String(match.version) } })
+      setConflict('')
+      invalidateMatches()
+      toast.success('Карточка матча обновлена.')
+      return true
+    } catch {
+      return false
+    }
+  }
   const handleArchiveMatch = async (match: NormalizedMatch): Promise<boolean> => {
     try {
       await archiveMatchMutation.mutateAsync({ id: match.id, headers: { 'Idempotency-Key': requestKey(), 'If-Match': String(match.version) } })
@@ -223,14 +257,39 @@ export function App({ telegramSession }: AppProps = {}) {
   const loading = matchesQuery.isLoading || archivedMatchesQuery.isLoading || pollsQuery.isLoading || archivedPollsQuery.isLoading || venuesQuery.isLoading
   const failure = [matchesQuery.error, archivedMatchesQuery.error, pollsQuery.error, archivedPollsQuery.error, venuesQuery.error].find((error) => error !== null && error !== undefined)
 
-  return <div className="mx-auto flex min-h-svh w-full max-w-[480px] flex-col bg-background">
-    <header className="flex h-14 items-center justify-between border-b border-border bg-background/90 px-4 backdrop-blur-sm"><div className="flex items-center gap-2.5"><img src={applicationBrand.logo} alt="" width="36" height="36" className="size-9 rounded-full object-cover" /><p className="text-base font-semibold leading-none">{applicationBrand.name}</p></div><div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => setWeatherConfirmationOpen(true)} disabled={weatherMutation.isPending}><CloudSun data-icon="inline-start" />Погода</Button><ThemeToggle /></div></header>
-    <main className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[calc(1.25rem+var(--telegram-nav-height)+var(--tg-safe-bottom))]">
-      {failure !== undefined ? <Alert variant="destructive" className="mb-4"><TriangleAlert /><AlertTitle>Не удалось загрузить данные</AlertTitle><AlertDescription>{errorMessage(failure)}</AlertDescription></Alert> : null}
-      {loading ? <StateScreen kind="loading" title="Загружаем данные" copy="Синхронизируем данные…" /> : tab === 'matches' ? <MatchesPanel matches={matches} archivedMatches={archivedMatches} venues={venues} saving={matchSaving} conflict={conflict} onClearConflict={() => setConflict('')} onCreate={handleCreateMatch} onUpdate={handleUpdateMatch} onArchive={handleArchiveMatch} onDeleteArchived={handleDeleteArchivedMatch} onCreateVenue={handleCreateVenue} /> : tab === 'polls' ? <PollsPanel polls={pollsQuery.data?.polls ?? []} archivedPolls={archivedPollsQuery.data?.polls ?? []} saving={pollSaving} onCreate={handleCreatePoll} onUpdateNotificationSettings={handleUpdatePollNotificationSettings} onArchive={handleArchivePoll} onDeleteArchived={handleDeleteArchivedPoll} /> : <VenuesPanel venues={venues} saving={venueSaving} onCreate={handleCreateVenue} onUpdate={handleUpdateVenue} onDelete={handleDeleteVenue} />}
+  function renderTab() {
+    if (tab === 'actions') return <ActionsPanel
+      canManageAdmins={canManageAdmins}
+      canSendWeather={canManageAdmins || legacyApi}
+      weatherPending={weatherMutation.isPending}
+      onSendWeather={() => setWeatherConfirmationOpen(true)}
+    />
+    if (loading) return <StateScreen kind="loading" title="Загружаем данные" copy="Синхронизируем данные…" />
+    if (tab === 'matches') return <MatchesPanel
+      matches={matches} archivedMatches={archivedMatches} venues={venues} saving={matchSaving}
+      conflict={conflict} onClearConflict={() => setConflict('')}
+      onCreate={handleCreateMatch} onUpdate={handleUpdateMatch} onArchive={handleArchiveMatch}
+      onDeleteArchived={handleDeleteArchivedMatch} onCreateVenue={handleCreateVenue}
+    />
+    if (tab === 'polls') return <PollsPanel
+      templatesEnabled={!legacyApi} onMutationError={handleMutationError}
+      polls={pollsQuery.data?.polls ?? []} archivedPolls={archivedPollsQuery.data?.polls ?? []} saving={pollSaving}
+      onCreate={handleCreatePoll} onUpdateNotificationSettings={handleUpdatePollNotificationSettings}
+      onArchive={handleArchivePoll} onDeleteArchived={handleDeleteArchivedPoll}
+    />
+    return <VenuesPanel venues={venues} saving={venueSaving}
+      onCreate={handleCreateVenue} onUpdate={handleUpdateVenue} onDelete={handleDeleteVenue} />
+  }
+
+  return <div className="app-shell flex flex-col">
+    <main key={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-5">
+      {tab !== 'actions' && failure !== undefined ? <Alert variant="destructive" className="mb-4"><TriangleAlert /><AlertTitle>Не удалось загрузить данные</AlertTitle><AlertDescription>{errorMessage(failure)}</AlertDescription></Alert> : null}
+      {renderTab()}
     </main>
     <TabBar value={tab} onChange={setTab} />
-    <ConfirmationSheet open={weatherConfirmationOpen} title="Отправить погоду?" confirmLabel="Отправить" pending={weatherMutation.isPending} onOpenChange={setWeatherConfirmationOpen} onConfirm={() => { setWeatherConfirmationOpen(false); weatherMutation.mutate() }} />
+    <ConfirmationSheet open={weatherConfirmationOpen} title="Отправить погоду?" confirmLabel="Отправить"
+      pending={weatherMutation.isPending} onOpenChange={setWeatherConfirmationOpen}
+      onConfirm={() => { setWeatherConfirmationOpen(false); weatherMutation.mutate() }} />
   </div>
 }
 

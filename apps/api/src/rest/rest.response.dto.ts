@@ -1,4 +1,31 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import { PollTemplateWriteDto } from "./rest.dto.js";
+
+export class PollTemplateResponseDto extends PollTemplateWriteDto {
+  @ApiProperty({ type: String })
+  id!: string;
+
+  @ApiProperty({ type: Number, minimum: 1 })
+  version!: number;
+
+  @ApiProperty({ type: Number, nullable: true, required: true })
+  declare notificationThreshold: number | null;
+}
+
+export class PollTemplateListResponseDto {
+  @ApiProperty({ type: [PollTemplateResponseDto] })
+  templates!: PollTemplateResponseDto[];
+}
+
+export class PollTemplateEnvelopeResponseDto {
+  @ApiProperty({ type: PollTemplateResponseDto })
+  template!: PollTemplateResponseDto;
+}
+
+export class PollTemplateDeletionResponseDto {
+  @ApiProperty({ type: Boolean })
+  deleted!: boolean;
+}
 
 export class OwnerIdentityResponseDto {
   @ApiProperty({ type: String, example: "123456789" })

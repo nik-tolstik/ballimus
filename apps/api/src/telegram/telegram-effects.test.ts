@@ -12,6 +12,24 @@ afterEach(() => {
 });
 
 describe("TelegramBotService", () => {
+  it("only accepts the requested human account with current group membership", async () => {
+    const user = { id: 5_000_000_002, is_bot: false };
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const service = new TelegramBotService(apiConfig);
+    for (const [result, eligible] of [
+      [{ user, status: "member" }, true],
+      [{ user, status: "restricted", is_member: true }, true],
+      [{ user, status: "restricted", is_member: false }, false],
+      [{ user, status: "left" }, false],
+      [{ user: { ...user, is_bot: true }, status: "administrator" }, false],
+      [{ user: { ...user, id: 123 }, status: "member" }, false],
+    ] as const) {
+      fetchMock.mockResolvedValueOnce(Response.json({ ok: true, result }));
+      await expect(service.isHumanChatMember(-1001n, BigInt(user.id))).resolves.toBe(eligible);
+    }
+  });
+
   it("sends polls through the native fetch transport without a General thread id", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       ok: true,

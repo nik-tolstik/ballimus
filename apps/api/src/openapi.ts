@@ -32,13 +32,13 @@ export function filterPublicOpenApiDocument(document: OpenAPIObject): OpenAPIObj
 export function createPublicOpenApiDocument(app: INestApplication): OpenAPIObject {
   const options = new DocumentBuilder()
     .setTitle("Ballimus API")
-    .setDescription("Owner-facing REST API for the Ballimus Telegram Mini App.")
+    .setDescription("REST API for the Ballimus Telegram Mini App owner and administrators.")
     .setVersion("1.0.0")
     .addSecurity(TELEGRAM_MINI_APP_SECURITY_SCHEME, {
       type: "apiKey",
       in: "header",
       name: "X-Telegram-Init-Data",
-      description: "Raw Telegram.WebApp.initData. The server validates its HMAC and owner identity.",
+      description: "Raw Telegram.WebApp.initData. The server verifies its HMAC and authorizes the Telegram user's current role.",
     })
     .build();
 
