@@ -5,6 +5,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
 :root {
   font-family: "Geist Variable", system-ui, sans-serif;
   color-scheme: light;
@@ -192,16 +200,14 @@
   inset: 0;
   border-radius: 1rem;
   outline: none;
+
+  @variant hover {
+    background: color-mix(in srgb, var(--primary) 3%, transparent);
+  }
 }
 
 .surface-open:active {
   background: color-mix(in srgb, var(--primary) 5%, transparent);
-}
-
-@media (hover: hover) {
-  .surface-open:hover {
-    background: color-mix(in srgb, var(--primary) 3%, transparent);
-  }
 }
 
 .surface-open:focus-visible {

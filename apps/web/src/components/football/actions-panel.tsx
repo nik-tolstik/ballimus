@@ -16,7 +16,8 @@ const themes = [
 const actionRowClass = [
   'h-16 justify-start gap-3 px-3.5 text-[15px] transition-colors',
   'rounded-none first:rounded-t-[inherit] last:rounded-b-[inherit] focus-visible:ring-inset',
-  'hover:bg-primary/5 dark:hover:bg-primary/10 active:bg-primary/10 active:not-aria-[haspopup]:translate-y-0',
+  'hover:bg-primary/5 dark:hover:bg-primary/10 aria-expanded:bg-transparent',
+  'active:bg-primary/10 active:not-aria-[haspopup]:translate-y-0',
 ].join(' ')
 
 interface ActionsPanelProps {
