@@ -4,7 +4,9 @@ import { eq } from "drizzle-orm";
 import {
   MatchMessagesRepository,
   MatchesRepository,
+  MiniAppAdminsRepository,
   OutboxRepository,
+  PollTemplatesRepository,
   TelegramPollsRepository,
   VenuesRepository,
 } from "./index.js";
@@ -34,7 +36,7 @@ describe("information-card PostgreSQL schema", () => {
     await database.close();
   }, TEST_TIMEOUT_MS);
 
-  it("contains only information-card application tables after the cleanup migration", async () => {
+  it("contains only the current application tables after migration", async () => {
     const tables = await database.sql<{ table_name: string }[]>`
       select table_name
       from information_schema.tables
@@ -46,12 +48,58 @@ describe("information-card PostgreSQL schema", () => {
       "job_claims",
       "match_messages",
       "matches",
+      "mini_app_admins",
       "outbox",
+      "poll_templates",
       "telegram_poll_vote_events",
       "telegram_poll_voter_answers",
       "telegram_polls",
       "venues",
     ]);
+  });
+
+  it("persists grants by Telegram ID and supports repeated grants and revocations", async () => {
+    const id = 5_000_700_002n;
+    const admins = new MiniAppAdminsRepository(database.db);
+    expect(await admins.has(id)).toBe(false);
+
+    await Promise.all([admins.grant(id), admins.grant(id)]);
+    const reloaded = new MiniAppAdminsRepository(database.db);
+    expect(await reloaded.list(OWNER_ID)).toEqual([id]);
+    expect(await reloaded.has(id)).toBe(true);
+
+    await reloaded.revoke(id);
+    await reloaded.revoke(id);
+    expect(await admins.has(id)).toBe(false);
+    expect(await admins.list(OWNER_ID)).toEqual([]);
+  });
+
+  it("keeps reusable templates separate from live polls and rejects cross-chat and stale edits", async () => {
+    const templates = new PollTemplatesRepository(database.db);
+    const input = {
+      name: " Weekly game ",
+      question: "Who is playing?",
+      options: [{ text: "Yes", notificationEnabled: true }, { text: "No", notificationEnabled: false }],
+      notificationThreshold: 10,
+      allowsMultipleAnswers: true,
+    };
+    const otherChat = CHAT_ID - 1n;
+    await expect(templates.create(CHAT_ID, { ...input, question: "   " })).rejects.toMatchObject({ code: "invalid" });
+    const template = await templates.create(CHAT_ID, input);
+    expect(await templates.list(CHAT_ID)).toEqual([{ ...input, name: "Weekly game", id: template.id, version: 1, telegramChatId: CHAT_ID }]);
+    expect(await templates.list(otherChat)).toEqual([]);
+    await expect(templates.update(otherChat, template.id, 1, input)).rejects.toMatchObject({ code: "not_found" });
+    await expect(templates.delete(otherChat, template.id, 1)).rejects.toMatchObject({ code: "not_found" });
+
+    const changes = { ...input, name: "Sunday", options: [...input.options].reverse(), notificationThreshold: null };
+    const updated = await templates.update(CHAT_ID, template.id, 1, changes);
+    expect(updated).toMatchObject({ ...changes, version: 2 });
+    await expect(templates.update(CHAT_ID, template.id, 1, input)).rejects.toMatchObject({ code: "conflict" });
+    await expect(templates.delete(CHAT_ID, template.id, 1)).rejects.toMatchObject({ code: "conflict" });
+    expect(await templates.list(CHAT_ID)).toEqual([updated]);
+    expect(await new TelegramPollsRepository(database.db).listByChat(CHAT_ID)).toEqual([]);
+    await templates.delete(CHAT_ID, template.id, updated.version);
+    expect(await templates.list(CHAT_ID)).toEqual([]);
   });
 
   it("requires a venue and supports idempotent deletion of a card", async () => {

@@ -67,6 +67,14 @@ export class PollCreateDto {
   allowsMultipleAnswers!: boolean;
 }
 
+export class PollTemplateWriteDto extends PollCreateDto {
+  @ApiProperty({ type: String, minLength: 1, maxLength: 80 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(80)
+  name!: string;
+}
+
 export class PollNotificationOptionUpdateDto {
   @ApiProperty({ type: Boolean })
   @IsBoolean()

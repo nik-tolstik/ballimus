@@ -18,6 +18,10 @@ import {
 export const venueTypes = ["outdoor", "indoor"] as const;
 export type VenueType = (typeof venueTypes)[number];
 
+export const miniAppAdmins = pgTable("mini_app_admins", {
+  telegramUserId: bigint("telegram_user_id", { mode: "bigint" }).primaryKey(),
+});
+
 export interface BookingContact {
   readonly name?: string;
   readonly phone: string;
@@ -48,9 +52,12 @@ export type OutboxEventType = (typeof outboxEventTypes)[number];
 export const outboxDeliveryStates = ["pending", "processing", "delivered", "failed", "uncertain"] as const;
 export type OutboxDeliveryState = (typeof outboxDeliveryStates)[number];
 
-export interface TelegramPollOptionState {
+export interface PollOption {
   readonly text: string;
   readonly notificationEnabled: boolean;
+}
+
+export interface TelegramPollOptionState extends PollOption {
   readonly voterCount: number;
   readonly notificationQueuedAt: string | null;
 }
@@ -67,6 +74,21 @@ const outboxDeliverySql = sqlStringList(outboxDeliveryStates);
 
 const createdAt = () => timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
 const updatedAt = () => timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow();
+
+export const pollTemplates = pgTable("poll_templates", {
+  id: bigint("id", { mode: "bigint" }).generatedAlwaysAsIdentity().primaryKey(),
+  telegramChatId: bigint("telegram_chat_id", { mode: "bigint" }).notNull(),
+  name: text("name").notNull(),
+  question: text("question").notNull(),
+  options: jsonb("options").$type<PollOption[]>().notNull(),
+  notificationThreshold: integer("notification_threshold"),
+  allowsMultipleAnswers: boolean("allows_multiple_answers").notNull(),
+  version: integer("version").notNull().default(1),
+}, (table) => [
+  index("poll_templates_chat_name_idx").on(table.telegramChatId, table.name),
+  check("poll_templates_options_check", sql`jsonb_typeof(${table.options}) = 'array' and jsonb_array_length(${table.options}) between 2 and 12`),
+  check("poll_templates_threshold_check", sql`${table.notificationThreshold} between 1 and 1000000`),
+]);
 
 export const venues = pgTable(
   "venues",
@@ -373,6 +395,7 @@ export type OutboxEvent = typeof outbox.$inferSelect;
 export type NewOutboxEvent = typeof outbox.$inferInsert;
 export type JobClaim = typeof jobClaims.$inferSelect;
 export type NewJobClaim = typeof jobClaims.$inferInsert;
+export type PollTemplate = typeof pollTemplates.$inferSelect;
 export type TelegramPoll = typeof telegramPolls.$inferSelect;
 export type NewTelegramPoll = typeof telegramPolls.$inferInsert;
 export type TelegramPollVoterAnswer = typeof telegramPollVoterAnswers.$inferSelect;
@@ -380,5 +403,5 @@ export type NewTelegramPollVoterAnswer = typeof telegramPollVoterAnswers.$inferI
 export type TelegramPollVoteEvent = typeof telegramPollVoteEvents.$inferSelect;
 export type NewTelegramPollVoteEvent = typeof telegramPollVoteEvents.$inferInsert;
 
-export const schema = { venues, matches, matchMessages, telegramPolls, telegramPollVoterAnswers, telegramPollVoteEvents, httpIdempotencyKeys, outbox, jobClaims };
+export const schema = { venues, matches, matchMessages, pollTemplates, telegramPolls, telegramPollVoterAnswers, telegramPollVoteEvents, httpIdempotencyKeys, outbox, jobClaims, miniAppAdmins };
 export type DatabaseSchema = typeof schema;

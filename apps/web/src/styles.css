@@ -181,10 +181,6 @@
   background: var(--background);
 }
 
-.app-shell > header {
-  padding-inline: 1rem;
-}
-
 .sheet-actions {
   box-shadow: var(--sheet-actions-shadow);
 }

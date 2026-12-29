@@ -4,6 +4,7 @@ import {
   telegramPollVoteEvents,
   telegramPollVoterAnswers,
   telegramPolls,
+  type PollOption,
   type TelegramPoll,
   type TelegramPollOptionState,
   type TelegramPollVoteEvent,
@@ -25,10 +26,7 @@ import {
   ValidationRepositoryError,
 } from "./errors.js";
 
-export interface CreateTelegramPollOptionInput {
-  readonly text: string;
-  readonly notificationEnabled: boolean;
-}
+export type CreateTelegramPollOptionInput = PollOption;
 
 export interface CreateTelegramPollInput {
   readonly telegramChatId: DatabaseIdentifier;
@@ -129,16 +127,22 @@ function notificationEnabled(value: boolean, fieldName: string): boolean {
   return value;
 }
 
-function initialOptions(options: readonly CreateTelegramPollOptionInput[]): TelegramPollOptionState[] {
+export type PollContent = Pick<CreateTelegramPollInput, "question" | "options" | "notificationThreshold" | "allowsMultipleAnswers">;
+
+export function normalizePollContent(input: PollContent) {
+  const { options } = input;
   if (options.length < 2 || options.length > 12) {
     throw new ValidationRepositoryError("A Telegram poll must contain between 2 and 12 options");
   }
-  return options.map((option, index) => ({
-    text: nonEmpty(option.text, `options[${index}].text`, 100),
-    notificationEnabled: notificationEnabled(option.notificationEnabled, `options[${index}].notificationEnabled`),
-    voterCount: 0,
-    notificationQueuedAt: null,
-  }));
+  return {
+    question: nonEmpty(input.question, "question", 300),
+    options: options.map((option, index) => ({
+      text: nonEmpty(option.text, `options[${index}].text`, 100),
+      notificationEnabled: notificationEnabled(option.notificationEnabled, `options[${index}].notificationEnabled`),
+    })),
+    notificationThreshold: threshold(input.notificationThreshold),
+    allowsMultipleAnswers: input.allowsMultipleAnswers,
+  };
 }
 
 function count(value: number, fieldName: string): number {
@@ -200,16 +204,15 @@ export class TelegramPollsRepository {
 
   public async create(input: CreateTelegramPollInput): Promise<TelegramPoll> {
     const now = effectiveNow(input.createdAt);
+    const content = normalizePollContent(input);
     const rows = await this.db.insert(telegramPolls).values({
       telegramPollId: null,
       telegramChatId: nonZero(input.telegramChatId, "telegramChatId"),
       telegramTopicId: optionalPositive(input.telegramTopicId, "telegramTopicId"),
       telegramMessageId: null,
-      question: nonEmpty(input.question, "question", 300),
-      options: initialOptions(input.options),
-      notificationThreshold: threshold(input.notificationThreshold),
+      ...content,
+      options: content.options.map((option) => ({ ...option, voterCount: 0, notificationQueuedAt: null })),
       isAnonymous: input.isAnonymous,
-      allowsMultipleAnswers: input.allowsMultipleAnswers,
       allowsRevoting: input.allowsRevoting,
       publicationState: "pending",
       publicationAttemptedAt: null,

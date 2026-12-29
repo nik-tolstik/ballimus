@@ -1,6 +1,143 @@
 {
   "openapi": "3.0.0",
   "paths": {
+    "/v1/access/session": {
+      "get": {
+        "operationId": "getMiniAppSession",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MiniAppSessionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "Load the signed-in Telegram identity and current Mini App role",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/v1/access/admins": {
+      "get": {
+        "operationId": "listMiniAppAdmins",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MiniAppAdminsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "List Mini App administrators as the owner",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/v1/access/group-members": {
+      "get": {
+        "operationId": "listMiniAppGroupMembers",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MiniAppGroupMembersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "List current Telegram group members as the owner",
+        "tags": [
+          "access"
+        ]
+      }
+    },
+    "/v1/access/admins/{telegramUserId}": {
+      "put": {
+        "operationId": "grantMiniAppAdmin",
+        "parameters": [
+          {
+            "name": "telegramUserId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "Grant Mini App administrator access as the owner",
+        "tags": [
+          "access"
+        ]
+      },
+      "delete": {
+        "operationId": "revokeMiniAppAdmin",
+        "parameters": [
+          {
+            "name": "telegramUserId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "Revoke Mini App administrator access as the owner",
+        "tags": [
+          "access"
+        ]
+      }
+    },
     "/v1/bootstrap": {
       "get": {
         "operationId": "getOwnerBootstrap",
@@ -22,7 +159,7 @@
             "telegramMiniApp": []
           }
         ],
-        "summary": "Load owner Mini App bootstrap data",
+        "summary": "Load Mini App bootstrap data",
         "tags": [
           "bootstrap"
         ]
@@ -687,6 +824,189 @@
         ]
       }
     },
+    "/v1/poll-templates": {
+      "get": {
+        "operationId": "listPollTemplates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollTemplateListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "List reusable poll templates for the configured group",
+        "tags": [
+          "polls"
+        ]
+      },
+      "post": {
+        "operationId": "createPollTemplate",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PollTemplateWriteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollTemplateEnvelopeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "Save a template without publishing a poll",
+        "tags": [
+          "polls"
+        ]
+      }
+    },
+    "/v1/poll-templates/{id}": {
+      "patch": {
+        "operationId": "updatePollTemplate",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PollTemplateWriteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollTemplateEnvelopeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "Replace a saved poll template",
+        "tags": [
+          "polls"
+        ]
+      },
+      "delete": {
+        "operationId": "deletePollTemplate",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PollTemplateDeletionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "telegramMiniApp": []
+          }
+        ],
+        "summary": "Delete a poll template without affecting published polls",
+        "tags": [
+          "polls"
+        ]
+      }
+    },
     "/v1/weather/current": {
       "post": {
         "operationId": "sendCurrentWeather",
@@ -903,7 +1223,7 @@
   },
   "info": {
     "title": "Ballimus API",
-    "description": "Owner-facing REST API for the Ballimus Telegram Mini App.",
+    "description": "REST API for the Ballimus Telegram Mini App owner and administrators.",
     "version": "1.0.0",
     "contact": {}
   },
@@ -915,10 +1235,78 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Telegram-Init-Data",
-        "description": "Raw Telegram.WebApp.initData. The server validates its HMAC and owner identity."
+        "description": "Raw Telegram.WebApp.initData. The server verifies its HMAC and authorizes the Telegram user's current role."
       }
     },
     "schemas": {
+      "MiniAppSessionResponseDto": {
+        "type": "object",
+        "properties": {
+          "telegramUserId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "guest"
+            ]
+          }
+        },
+        "required": [
+          "telegramUserId",
+          "role"
+        ]
+      },
+      "MiniAppAdminsResponseDto": {
+        "type": "object",
+        "properties": {
+          "telegramUserIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "telegramUserIds"
+        ]
+      },
+      "MiniAppGroupMemberResponseDto": {
+        "type": "object",
+        "properties": {
+          "telegramUserId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "telegramUserId",
+          "displayName",
+          "username"
+        ]
+      },
+      "MiniAppGroupMembersResponseDto": {
+        "type": "object",
+        "properties": {
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MiniAppGroupMemberResponseDto"
+            }
+          }
+        },
+        "required": [
+          "members"
+        ]
+      },
       "OwnerIdentityResponseDto": {
         "type": "object",
         "properties": {
@@ -1601,6 +1989,136 @@
         "required": [
           "deleted",
           "pollId"
+        ]
+      },
+      "PollTemplateResponseDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "example": "Кто играет в воскресенье?",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "options": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PollOptionCreateDto"
+            }
+          },
+          "notificationThreshold": {
+            "type": "number",
+            "nullable": true,
+            "default": null,
+            "example": 10,
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "allowsMultipleAnswers": {
+            "type": "boolean",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "id": {
+            "type": "string"
+          },
+          "version": {
+            "type": "number",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "question",
+          "options",
+          "notificationThreshold",
+          "allowsMultipleAnswers",
+          "name",
+          "id",
+          "version"
+        ]
+      },
+      "PollTemplateListResponseDto": {
+        "type": "object",
+        "properties": {
+          "templates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PollTemplateResponseDto"
+            }
+          }
+        },
+        "required": [
+          "templates"
+        ]
+      },
+      "PollTemplateWriteDto": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string",
+            "example": "Кто играет в воскресенье?",
+            "minLength": 1,
+            "maxLength": 300
+          },
+          "options": {
+            "minItems": 2,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PollOptionCreateDto"
+            }
+          },
+          "notificationThreshold": {
+            "type": "number",
+            "nullable": true,
+            "default": null,
+            "example": 10,
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "allowsMultipleAnswers": {
+            "type": "boolean",
+            "default": false
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "question",
+          "options",
+          "allowsMultipleAnswers",
+          "name"
+        ]
+      },
+      "PollTemplateEnvelopeResponseDto": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "$ref": "#/components/schemas/PollTemplateResponseDto"
+          }
+        },
+        "required": [
+          "template"
+        ]
+      },
+      "PollTemplateDeletionResponseDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
         ]
       },
       "WeatherCurrentResponseDto": {

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import type { PollCreateDto, PollResponseDto, PollTemplateResponseDto } from '@football/api-client'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'framer-motion'
-import { Bell, Check, GripVertical, ListChecks, Plus, RotateCcw, Send, Trash2, UsersRound, type LucideIcon } from 'lucide-react'
+import { Bell, Check, GripVertical, ListChecks, Plus, RotateCcw, Save, Send, Trash2, UsersRound, type LucideIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
@@ -20,6 +21,24 @@ export interface PollEditorValues {
   readonly options: readonly PollEditorOptionValues[]
   readonly notificationThreshold: string | null
   readonly allowsMultipleAnswers: boolean
+}
+
+export function pollRequest(values: PollEditorValues): PollCreateDto {
+  return {
+    question: values.question.trim(),
+    options: values.options.map((option) => ({ text: option.text.trim(), notificationEnabled: option.notificationEnabled })),
+    notificationThreshold: values.notificationThreshold === null ? null : Number(values.notificationThreshold),
+    allowsMultipleAnswers: values.allowsMultipleAnswers,
+  }
+}
+
+export function pollEditorValues(source: PollResponseDto | PollTemplateResponseDto): PollEditorValues {
+  return {
+    question: source.question,
+    options: source.options.map((option, index) => ({ key: String(index), text: option.text, notificationEnabled: option.notificationEnabled })),
+    notificationThreshold: source.notificationThreshold === null ? null : String(source.notificationThreshold),
+    allowsMultipleAnswers: source.allowsMultipleAnswers,
+  }
 }
 
 interface PollEditorOptionItem extends PollEditorOptionValues {
@@ -225,7 +244,16 @@ export function validatePollEditorValues(values: PollEditorValues): string | und
   return undefined
 }
 
-export function PollEditor({ initialValues, onSave, saving }: { readonly initialValues?: PollEditorValues; readonly onSave: (values: PollEditorValues) => void; readonly saving: boolean }) {
+interface PollEditorProps {
+  readonly initialValues?: PollEditorValues | undefined
+  readonly saving: boolean
+  readonly templateName?: string
+  readonly onSave: (values: PollEditorValues, name: string) => void
+}
+
+export function PollEditor({ initialValues, templateName, onSave, saving }: PollEditorProps) {
+  const isTemplate = templateName !== undefined
+  const [name, setName] = useState(templateName ?? '')
   const [question, setQuestion] = useState(initialValues?.question ?? '')
   const [options, setOptions] = useState<PollEditorOptionItem[]>(() => initialOptionItems(initialValues))
   const [notificationThreshold, setNotificationThreshold] = useState<string | null>(initialValues === undefined ? '10' : initialValues.notificationThreshold)
@@ -303,6 +331,7 @@ export function PollEditor({ initialValues, onSave, saving }: { readonly initial
     setValidation('')
   }
   const submit = () => {
+    if (saving || (isTemplate && !name.trim())) return
     const completedOptions = options
       .filter((item) => !item.isDraft && item.text.trim().length > 0)
       .map(({ key, text, notificationEnabled }) => ({ key, text, notificationEnabled }))
@@ -310,14 +339,18 @@ export function PollEditor({ initialValues, onSave, saving }: { readonly initial
     const error = validatePollEditorValues(values)
     if (error !== undefined) { setValidation(error); return }
     setValidation('')
-    onSave(values)
+    onSave(values, name.trim())
   }
 
   const completedOptionsCount = options.filter((item) => !item.isDraft && item.text.trim().length > 0).length
 
-  return <form aria-label="Форма создания опроса" className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); submit() }}>
+  return <form aria-label={isTemplate ? 'Форма шаблона' : 'Форма создания опроса'} className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); submit() }}>
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       <FieldGroup className="gap-4">
+        {isTemplate ? <Field>
+          <FieldLabel htmlFor="poll-template-name">Название шаблона</FieldLabel>
+          <Input id="poll-template-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+        </Field> : null}
         <Field data-invalid={validation.startsWith('Введите вопрос')}><FieldLabel htmlFor="poll-question">Вопрос</FieldLabel><Input id="poll-question" maxLength={300} value={question} onChange={(event) => { setQuestion(event.target.value); setValidation('') }} /></Field>
         <div className="flex flex-col gap-3">
           <FieldLabel>Варианты ответа</FieldLabel>
@@ -337,6 +370,11 @@ export function PollEditor({ initialValues, onSave, saving }: { readonly initial
         <FieldError>{validation}</FieldError>
       </FieldGroup>
     </div>
-    <div className="sheet-actions bg-muted/60 px-4 pt-3 pb-[max(1rem,calc(1rem+var(--tg-safe-bottom)))]"><Button type="submit" className="h-10 w-full" disabled={saving || completedOptionsCount < 2}><Send data-icon="inline-start" />{saving ? 'Публикация…' : 'Опубликовать опрос'}</Button></div>
+    <div className="sheet-actions bg-muted/60 px-4 pt-3 pb-[calc(1rem+var(--tg-safe-bottom))]">
+      <Button type="submit" className="h-10 w-full" disabled={saving || completedOptionsCount < 2 || (isTemplate && !name.trim())}>
+        {isTemplate ? <><Save data-icon="inline-start" />{saving ? 'Сохранение…' : 'Сохранить шаблон'}</>
+          : <><Send data-icon="inline-start" />{saving ? 'Публикация…' : 'Опубликовать опрос'}</>}
+      </Button>
+    </div>
   </form>
 }

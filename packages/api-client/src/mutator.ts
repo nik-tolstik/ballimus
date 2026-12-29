@@ -188,7 +188,7 @@ function isMutation(method: string | undefined): boolean {
   return normalizedMethod !== "GET" && normalizedMethod !== "HEAD" && normalizedMethod !== "OPTIONS";
 }
 
-function createIdempotencyKey(): string {
+export function createIdempotencyKey(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
   return `football-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
