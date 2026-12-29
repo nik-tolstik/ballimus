@@ -70,11 +70,11 @@ function PollSummary({ poll, onOpen, onRepeat, onHistory }: PollSummaryProps) {
         {poll.publicationState === 'pending' ? <LoaderCircle role="status" aria-label="Публикация опроса" className="animate-spin" /> : null}
         {publicationLabel(poll)}
       </Badge>
-      {onHistory ? <Button type="button" variant="ghost" className="h-11 px-2 text-[13px] text-muted-foreground"
+      {onHistory ? <Button type="button" variant="link" className="h-11 px-2 text-[13px] text-muted-foreground hover:text-primary"
         aria-label={`История голосов — ${poll.question}`} onClick={onHistory}>
         <History className="max-[360px]:hidden" />История
       </Button> : null}
-      {onRepeat && poll.publicationState === 'published' ? <Button type="button" variant="ghost" className="h-11 px-2 text-[13px] text-primary"
+      {onRepeat && poll.publicationState === 'published' ? <Button type="button" variant="link" className="h-11 px-2 text-[13px] hover:text-blue-800 dark:hover:text-blue-200"
         aria-label={`Повторить опрос — ${poll.question}`} onClick={onRepeat}>
         <Repeat2 className="max-[360px]:hidden" />Повторить
       </Button> : null}
