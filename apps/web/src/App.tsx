@@ -143,16 +143,28 @@ export function App({ telegramSession }: AppProps = {}) {
   if (accessQuery.isLoading) return <StateScreen kind="loading" title="Загружаем данные" copy="Проверяем доступ…" />
   if (accessQuery.isError && !legacyApi && role === undefined) return <StateScreen kind="error" title="Не удалось проверить доступ" copy="Попробуйте ещё раз." action={<Button onClick={() => void accessQuery.refetch()}>Повторить</Button>} />
 
-  const handleCreateMatch = (values: EditorValues) => createMatchMutation.mutate({ data: matchRequest(values), headers: { 'Idempotency-Key': requestKey() } }, { onSuccess: () => { invalidateMatches(); toast.success('Карточка матча отправлена в Telegram.') } })
-  const handleCreatePoll = (values: PollEditorValues) => createPollMutation.mutate({
-    data: pollRequest(values),
-    headers: { 'Idempotency-Key': requestKey() },
-  }, { onSuccess: (response) => {
-    invalidatePolls()
-    if (response.poll.publicationState === 'published') toast.success('Опрос отправлен в Telegram.')
-    else if (response.poll.publicationState === 'failed') toast.error('Не удалось опубликовать опрос. Проверьте General.')
-    else toast.warning('Telegram не подтвердил отправку. Проверьте General.')
-  } })
+  const handleCreateMatch = async (values: EditorValues, key: string): Promise<boolean> => {
+    try {
+      await createMatchMutation.mutateAsync({ data: matchRequest(values), headers: { 'Idempotency-Key': key } })
+      invalidateMatches()
+      toast.success('Матч создан.')
+      return true
+    } catch {
+      return false
+    }
+  }
+  const handleCreatePoll = async (values: PollEditorValues, key: string): Promise<boolean> => {
+    try {
+      const { poll } = await createPollMutation.mutateAsync({ data: pollRequest(values), headers: { 'Idempotency-Key': key } })
+      invalidatePolls()
+      if (poll.publicationState === 'published') toast.success('Опрос отправлен в Telegram.')
+      else if (poll.publicationState === 'failed') toast.error('Не удалось опубликовать опрос. Проверьте General.')
+      else toast.warning('Telegram не подтвердил отправку. Проверьте General.')
+      return true
+    } catch {
+      return false
+    }
+  }
   const handleUpdatePollNotificationSettings = async (pollId: string, notificationEnabled: readonly boolean[]): Promise<boolean> => {
     try {
       await updatePollNotificationSettingsMutation.mutateAsync({
@@ -188,7 +200,17 @@ export function App({ telegramSession }: AppProps = {}) {
       return false
     }
   }
-  const handleUpdateMatch = (match: NormalizedMatch, values: EditorValues) => updateMatchMutation.mutate({ id: match.id, data: matchRequest(values), headers: { 'Idempotency-Key': requestKey(), 'If-Match': String(match.version) } }, { onSuccess: () => { setConflict(''); invalidateMatches(); toast.success('Карточка матча обновлена.') } })
+  const handleUpdateMatch = async (match: NormalizedMatch, values: EditorValues, key: string): Promise<boolean> => {
+    try {
+      await updateMatchMutation.mutateAsync({ id: match.id, data: matchRequest(values), headers: { 'Idempotency-Key': key, 'If-Match': String(match.version) } })
+      setConflict('')
+      invalidateMatches()
+      toast.success('Карточка матча обновлена.')
+      return true
+    } catch {
+      return false
+    }
+  }
   const handleArchiveMatch = async (match: NormalizedMatch): Promise<boolean> => {
     try {
       await archiveMatchMutation.mutateAsync({ id: match.id, headers: { 'Idempotency-Key': requestKey(), 'If-Match': String(match.version) } })
@@ -260,7 +282,7 @@ export function App({ telegramSession }: AppProps = {}) {
   }
 
   return <div className="app-shell flex flex-col">
-    <main className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[calc(1.25rem+var(--telegram-nav-height)+var(--tg-safe-bottom))]">
+    <main key={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-4 pb-5">
       {tab !== 'actions' && failure !== undefined ? <Alert variant="destructive" className="mb-4"><TriangleAlert /><AlertTitle>Не удалось загрузить данные</AlertTitle><AlertDescription>{errorMessage(failure)}</AlertDescription></Alert> : null}
       {renderTab()}
     </main>

@@ -23,11 +23,13 @@ In **Actions → Administrators**, the owner selects a current group member by n
 
 The **Actions** tab also provides the light, dark and automatic theme settings. The choice is saved on the current device. Administrators can manage the following sections.
 
-- **Matches** — create and edit information cards; the active-card actions menu contains only **Archive**. The archive button beside **New match** opens archived matches, newest first;
-- **Polls** — create native regular Telegram polls in the configured General topic, manage templates and open archived polls, newest first.
-- **Venues** — maintain the reusable venue catalog; a venue can be permanently deleted when no match uses it.
+- **Polls** — create Telegram polls in the configured General topic, manage templates and open archived polls, newest first.
+- **Matches** — browse matches by date and tap a card to edit it. The actions menu contains **Archive**. The archive button beside **New match** opens archived matches, newest first.
+- **Venues** — tap a venue to edit it. The separate **Map** link opens the location from either a venue or a match. A venue can be permanently deleted when no match uses it.
 
 ## Polls and templates
+
+The bars on a poll card show how selections are distributed across answers. A voter can contribute to several bars when multiple answers are enabled. Tap **History** to see vote changes or **Repeat** to open an editable copy. In the editor, Enter advances to the next field. Only the publish button sends the poll.
 
 Open **Polls → Templates** to create, edit or delete a named template shared by the group’s administrators. **Save as template** in an active or archived poll copies its question, ordered options, bells, threshold and multiple-answer setting. It excludes votes and publication history. Tap a template to open an editable copy. Only **Publish poll** sends it to Telegram. Later changes to the template leave existing polls intact.
 

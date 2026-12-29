@@ -34,10 +34,10 @@ interface PollTemplatesProps {
   readonly onMutationError: (error: unknown) => void
 }
 
-function versionedRequest(template: PollTemplateResponseDto) {
+function versionedRequest(template: PollTemplateResponseDto, key = createIdempotencyKey()) {
   return {
     id: template.id,
-    headers: { 'Idempotency-Key': createIdempotencyKey(), 'If-Match': String(template.version) },
+    headers: { 'Idempotency-Key': key, 'If-Match': String(template.version) },
   }
 }
 
@@ -63,12 +63,12 @@ export function PollTemplates({ view, onChange, onUse, onMutationError }: PollTe
     }
   }
 
-  async function save(values: PollEditorValues, name: string) {
+  async function save(values: PollEditorValues, key: string, name: string) {
     if (!editor || pending) return
     const data = { ...pollRequest(values), name }
     try {
-      if (editor.kind === 'edit') await update.mutateAsync({ ...versionedRequest(editor.source), data })
-      else await create.mutateAsync({ data, headers: { 'Idempotency-Key': createIdempotencyKey() } })
+      if (editor.kind === 'edit') await update.mutateAsync({ ...versionedRequest(editor.source, key), data })
+      else await create.mutateAsync({ data, headers: { 'Idempotency-Key': key } })
       onChange({ kind: 'list' })
       void refresh()
       toast.success('Шаблон сохранён.')
@@ -91,10 +91,10 @@ export function PollTemplates({ view, onChange, onUse, onMutationError }: PollTe
 
   return <Sheet open={view !== undefined} onOpenChange={(open) => { if (!open && !pending) onChange(undefined) }}>
     <SheetContent side="bottom" aria-describedby={undefined}
-      className={cn('mx-auto max-h-[92svh] w-full max-w-[480px] gap-0 rounded-t-2xl p-0 [&>[data-slot=sheet-close]]:top-6', editor && 'data-[side=bottom]:h-[min(92svh,48rem)]')}>
+      className={cn('mx-auto max-h-[92svh] w-full max-w-[480px] gap-0 rounded-t-2xl p-0', editor && 'data-[side=bottom]:h-[min(92svh,48rem)]')}>
       <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-muted-foreground/35" />
-      <SheetHeader className="flex-row items-center gap-2 pt-3 pr-12">
-        {editor ? <Button type="button" variant="ghost" size="icon" className="-ml-2" aria-label="К списку шаблонов"
+      <SheetHeader className="flex-row items-center gap-1 py-1.5 pr-12 min-h-14">
+        {editor ? <Button type="button" variant="ghost" size="icon" className="-ml-2 size-10" aria-label="К списку шаблонов"
           disabled={pending} onClick={() => onChange({ kind: 'list' })}><ArrowLeft /></Button> : null}
         <SheetTitle className="text-lg">
           {editor ? editor.kind === 'edit' ? 'Редактировать шаблон' : 'Новый шаблон' : 'Шаблоны опросов'}
@@ -105,7 +105,7 @@ export function PollTemplates({ view, onChange, onUse, onMutationError }: PollTe
           templateName={editor.kind === 'edit' ? editor.source.name : editor.source?.question.slice(0, 80) ?? ''}
           initialValues={editor.source ? pollEditorValues(editor.source) : undefined}
           saving={pending}
-          onSave={(values, name) => void save(values, name)}
+          onSave={(values, key, name) => void save(values, key, name)}
         />
       ) : <>
         <div className="min-h-0 overflow-y-auto px-4 pb-4">
@@ -124,23 +124,23 @@ export function PollTemplates({ view, onChange, onUse, onMutationError }: PollTe
                     aria-label={`Создать опрос из шаблона «${template.name}»`} onClick={() => onUse(template)}>
                     <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><Plus className="size-5" /></span>
                     <span className="grid min-w-0 gap-0.5">
-                      <span className="truncate font-medium">{template.name}</span>
+                      <span className="line-clamp-2 text-[15px] font-semibold wrap-anywhere">{template.name}</span>
                       <span className="truncate text-sm text-muted-foreground">
                         {template.question === template.name ? template.options.map((option) => option.text).join(' · ') : template.question}
                       </span>
                     </span>
                   </button>
-                  <Button variant="ghost" size="icon-lg" aria-label={`Редактировать шаблон «${template.name}»`}
+                  <Button variant="ghost" size="icon-lg" className="size-10 text-muted-foreground" aria-label={`Редактировать шаблон «${template.name}»`}
                     onClick={() => onChange({ kind: 'edit', source: template })}><Pencil /></Button>
-                  <Button variant="ghost" size="icon-lg" className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  <Button variant="ghost" size="icon-lg" className="size-10 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     aria-label={`Удалить шаблон «${template.name}»`} onClick={() => setDeleting(template)}><Trash2 /></Button>
                 </li>
               ))}
             </ul>
           )}
         </div>
-        <div className="sheet-actions px-4 pt-3 pb-[calc(1rem+var(--tg-safe-bottom))]">
-          <Button className="h-10 w-full" onClick={() => onChange({ kind: 'create' })}>
+        <div className="sheet-actions">
+          <Button className="w-full" onClick={() => onChange({ kind: 'create' })}>
             <Plus data-icon="inline-start" />Новый шаблон
           </Button>
         </div>

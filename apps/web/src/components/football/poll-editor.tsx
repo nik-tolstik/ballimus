@@ -1,7 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { PollCreateDto, PollResponseDto, PollTemplateResponseDto } from '@football/api-client'
 import { AnimatePresence, motion, Reorder, useDragControls, useReducedMotion } from 'framer-motion'
-import { Bell, Check, GripVertical, ListChecks, Plus, RotateCcw, Save, Send, Trash2, UsersRound, type LucideIcon } from 'lucide-react'
+import { Bell, BellOff, Check, GripVertical, ListChecks, Plus, RotateCcw, Save, Send, Trash2, UsersRound, type LucideIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Toggle } from '@/components/ui/toggle'
 import { cn } from '@/lib/utils'
+import { useSubmissionKey } from '@/lib/use-submission-key'
 
 export interface PollEditorOptionValues {
   readonly key: string
@@ -53,11 +54,12 @@ function option(key: number, isDraft: boolean, animateEntry = true): PollEditorO
 const settingTone = {
   notification: 'bg-warning/10 text-warning',
   multiple: 'bg-chart-4/10 text-chart-4',
+  identity: 'bg-primary/10 text-primary',
   revoting: 'bg-success/10 text-success',
 } as const
 
-function SettingIcon({ icon: Icon, tone }: { readonly icon: LucideIcon; readonly tone: keyof typeof settingTone }) {
-  return <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', settingTone[tone])}><Icon className="size-4.5" aria-hidden="true" /></span>
+export function SettingIcon({ icon: Icon, tone }: { readonly icon: LucideIcon; readonly tone: keyof typeof settingTone }) {
+  return <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-[10px]', settingTone[tone])}><Icon className="size-4.5" aria-hidden="true" /></span>
 }
 
 function PollSetting({
@@ -75,10 +77,10 @@ function PollSetting({
   readonly checked: boolean
   readonly onCheckedChange: (checked: boolean) => void
 }) {
-  return <Field orientation="horizontal" className="rounded-lg bg-muted/55 p-2.5">
+  return <Field orientation="horizontal" className="min-h-12 py-1.5">
     <FieldLabel htmlFor={id} className="min-w-0 flex-1 cursor-pointer items-center font-normal">
       <SettingIcon icon={icon} tone={tone} />
-      <span className="truncate">{label}</span>
+      <span className="min-w-0 wrap-anywhere">{label}</span>
     </FieldLabel>
     <Switch id={id} aria-label={label} checked={checked} onCheckedChange={onCheckedChange} />
   </Field>
@@ -92,19 +94,23 @@ function NotificationSetting({
   readonly onThresholdChange: (threshold: string | null) => void
 }) {
   const enabled = threshold !== null
-  return <div className="rounded-lg bg-muted/55">
-    <Field orientation="horizontal" className="p-2.5">
+  const previous = useRef('10')
+  return <div>
+    <Field orientation="horizontal" className="min-h-12 py-1.5">
       <FieldLabel htmlFor="poll-notification-enabled" className="min-w-0 flex-1 cursor-pointer items-center font-normal">
         <SettingIcon icon={UsersRound} tone="notification" />
-        <span className="truncate">Оповестить о количестве</span>
+        <span className="min-w-0 wrap-anywhere">Оповестить о количестве</span>
       </FieldLabel>
-      <Switch id="poll-notification-enabled" aria-label="Оповестить о количестве" checked={enabled} onCheckedChange={(checked) => onThresholdChange(checked ? '10' : null)} />
+      <Switch id="poll-notification-enabled" aria-label="Оповестить о количестве" checked={enabled} onCheckedChange={(checked) => {
+        if (threshold) previous.current = threshold
+        onThresholdChange(checked ? previous.current : null)
+      }} />
     </Field>
     <div aria-hidden={!enabled} className={cn('grid transition-[grid-template-rows,opacity] duration-200 ease-out', enabled ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
       <div className="overflow-hidden">
-        <Field orientation="horizontal" className="px-2.5 pb-2.5 pl-14">
-          <FieldLabel htmlFor="poll-notification-threshold" className="font-normal">Количество</FieldLabel>
-          <Input id="poll-notification-threshold" className="w-20 bg-card text-center tabular-nums focus-visible:ring-inset" aria-label="Количество для оповещения" type="number" min="1" max="1000000" inputMode="numeric" disabled={!enabled} value={threshold ?? '10'} onChange={(event) => onThresholdChange(event.target.value)} />
+        <Field orientation="horizontal" className="pb-2.5 pl-10">
+          <FieldLabel htmlFor="poll-notification-threshold" className="font-normal">Порог в голосах</FieldLabel>
+          <Input id="poll-notification-threshold" className="h-10 w-24 text-center tabular-nums focus-visible:ring-inset" enterKeyHint="done" aria-label="Количество для оповещения" type="number" min="1" max="1000000" inputMode="numeric" disabled={!enabled} required value={threshold ?? ''} onChange={(event) => onThresholdChange(event.target.value)} />
         </Field>
       </div>
     </div>
@@ -112,10 +118,10 @@ function NotificationSetting({
 }
 
 function RevotingCapability() {
-  return <Field orientation="horizontal" className="rounded-lg bg-muted/55 p-2.5">
+  return <Field orientation="horizontal" className="min-h-12 py-1.5">
     <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
       <SettingIcon icon={RotateCcw} tone="revoting" />
-      <span className="truncate">Голос можно отменять</span>
+      <span className="min-w-0 wrap-anywhere">Голос можно отменять</span>
     </div>
     <Check className="size-4.5 shrink-0 text-success" aria-hidden="true" />
   </Field>
@@ -134,11 +140,12 @@ function OptionNotificationToggle({
     type="button"
     variant="notification"
     size="icon"
+    className="size-11 data-[state=on]:shadow-none"
     pressed={enabled}
     aria-label={`Оповещение для варианта ${optionNumber}`}
     onPressedChange={onEnabledChange}
   >
-    <Bell />
+    {enabled ? <Bell /> : <BellOff />}
   </Toggle>
 }
 
@@ -155,7 +162,7 @@ function PollOptionRow({
   readonly item: PollEditorOptionItem
   readonly index: number
   readonly notificationsEnabled: boolean
-  readonly inputRef: (node: HTMLInputElement | null) => void
+  readonly inputRef: (node: HTMLTextAreaElement | null) => void
   readonly onTextChange: (key: string, text: string) => void
   readonly onUpdate: (key: string, patch: Partial<PollEditorOptionValues>) => void
   readonly onDelete: (key: string) => void
@@ -173,7 +180,7 @@ function PollOptionRow({
     onDragStart={() => setDragging(true)}
     onDragEnd={() => setDragging(false)}
     whileDrag={{ scale: 1.015 }}
-    {...(reduceMotion ? {} : { exit: { height: 0, marginBottom: -12, opacity: 0, overflow: 'hidden' } })}
+    {...(reduceMotion ? {} : { exit: { height: 0, marginBottom: -8, opacity: 0, overflow: 'hidden' } })}
     transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
     className={cn('relative list-none rounded-xl', dragging && 'z-10 shadow-lg')}
   >
@@ -182,13 +189,13 @@ function PollOptionRow({
       animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
       transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
     >
-      <Field className="rounded-xl bg-card p-3 shadow-sm transition-shadow">
-        <div className="flex items-center gap-2">
-          {item.isDraft ? <span className="flex size-8 shrink-0 items-center justify-center text-muted-foreground" aria-hidden="true"><Plus className="size-4" /></span> : <Button
+      <Field className="rounded-lg bg-input transition-shadow focus-within:ring-2 focus-within:ring-ring/50">
+        <div className="flex items-center py-0.5">
+          {item.isDraft ? <span className="flex h-11 w-9 shrink-0 items-center justify-center text-primary" aria-hidden="true"><Plus className="size-4.5" /></span> : <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="touch-none cursor-grab text-muted-foreground active:cursor-grabbing"
+            className="h-11 w-9 touch-none cursor-grab text-muted-foreground active:cursor-grabbing"
             aria-label={`Переместить вариант ${optionNumber}`}
             onPointerDown={(event) => dragControls.start(event)}
             onKeyDown={(event) => {
@@ -199,12 +206,15 @@ function PollOptionRow({
           >
             <GripVertical />
           </Button>}
-          <Input
+          <textarea
+            rows={1}
             ref={inputRef}
             aria-label={item.isDraft ? 'Новый вариант' : `Вариант ${optionNumber}`}
+            className="max-h-40 min-h-11 min-w-0 flex-1 field-sizing-content resize-none bg-transparent px-1 py-2.5 text-base leading-6 wrap-anywhere outline-none placeholder:text-muted-foreground"
+            enterKeyHint="next"
             maxLength={100}
             value={item.text}
-            onChange={(event) => onTextChange(item.key, event.target.value)}
+            onChange={(event) => onTextChange(item.key, event.target.value.replace(/[\r\n]+/gu, ' '))}
             onKeyDown={(event) => {
               if (item.isDraft || item.text !== '' || (event.key !== 'Backspace' && event.key !== 'Delete')) return
               event.preventDefault()
@@ -213,7 +223,7 @@ function PollOptionRow({
             placeholder={item.isDraft ? 'Новый вариант' : `Вариант ${optionNumber}`}
           />
           {!item.isDraft && notificationsEnabled ? <OptionNotificationToggle optionNumber={optionNumber} enabled={item.notificationEnabled} onEnabledChange={(notificationEnabled) => onUpdate(item.key, { notificationEnabled })} /> : null}
-          {item.isDraft ? null : <Button type="button" variant="ghost" size="icon" aria-label={`Удалить вариант ${optionNumber}`} onClick={() => onDelete(item.key)}><Trash2 /></Button>}
+          {item.isDraft ? null : <Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground hover:text-destructive" aria-label={`Удалить вариант ${optionNumber}`} onClick={() => onDelete(item.key)}><Trash2 /></Button>}
         </div>
       </Field>
     </motion.div>
@@ -244,14 +254,27 @@ export function validatePollEditorValues(values: PollEditorValues): string | und
   return undefined
 }
 
+function advanceOnEnter(event: KeyboardEvent<HTMLFormElement>) {
+  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+  const field = event.target
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return
+  if (event.shiftKey && field.id === 'poll-question') return
+  event.preventDefault()
+  const fields = Array.from(event.currentTarget.querySelectorAll('textarea, input[data-slot="input"]:enabled'))
+  const next = fields[fields.indexOf(field) + 1]
+  if (next instanceof HTMLElement) next.focus()
+  else field.blur()
+}
+
 interface PollEditorProps {
   readonly initialValues?: PollEditorValues | undefined
   readonly saving: boolean
   readonly templateName?: string
-  readonly onSave: (values: PollEditorValues, name: string) => void
+  readonly onSave: (values: PollEditorValues, key: string, name: string) => void
 }
 
 export function PollEditor({ initialValues, templateName, onSave, saving }: PollEditorProps) {
+  const submissionKey = useSubmissionKey()
   const isTemplate = templateName !== undefined
   const [name, setName] = useState(templateName ?? '')
   const [question, setQuestion] = useState(initialValues?.question ?? '')
@@ -260,7 +283,7 @@ export function PollEditor({ initialValues, templateName, onSave, saving }: Poll
   const [allowsMultipleAnswers, setAllowsMultipleAnswers] = useState(initialValues?.allowsMultipleAnswers ?? false)
   const [validation, setValidation] = useState('')
   const nextKeyRef = useRef(initialValues === undefined ? 2 : initialValues.options.length + 1)
-  const optionInputRefs = useRef(new Map<string, HTMLInputElement>())
+  const optionInputRefs = useRef(new Map<string, HTMLTextAreaElement>())
   const pendingFocusKeyRef = useRef<string | null>(null)
 
   useLayoutEffect(() => {
@@ -339,29 +362,38 @@ export function PollEditor({ initialValues, templateName, onSave, saving }: Poll
     const error = validatePollEditorValues(values)
     if (error !== undefined) { setValidation(error); return }
     setValidation('')
-    onSave(values, name.trim())
+    onSave(values, submissionKey({ ...pollRequest(values), name: name.trim() }), name.trim())
   }
 
   const completedOptionsCount = options.filter((item) => !item.isDraft && item.text.trim().length > 0).length
 
-  return <form aria-label={isTemplate ? 'Форма шаблона' : 'Форма создания опроса'} className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); submit() }}>
+  return <form aria-label={isTemplate ? 'Форма шаблона' : 'Форма создания опроса'} className="flex min-h-0 flex-1 flex-col"
+    onKeyDown={advanceOnEnter} onSubmit={(event) => { event.preventDefault(); submit() }}>
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       <FieldGroup className="gap-4">
         {isTemplate ? <Field>
           <FieldLabel htmlFor="poll-template-name">Название шаблона</FieldLabel>
-          <Input id="poll-template-name" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
+          <Input id="poll-template-name" enterKeyHint="next" required maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
         </Field> : null}
-        <Field data-invalid={validation.startsWith('Введите вопрос')}><FieldLabel htmlFor="poll-question">Вопрос</FieldLabel><Input id="poll-question" maxLength={300} value={question} onChange={(event) => { setQuestion(event.target.value); setValidation('') }} /></Field>
-        <div className="flex flex-col gap-3">
-          <FieldLabel>Варианты ответа</FieldLabel>
-          <Reorder.Group axis="y" values={options.map((item) => item.key)} onReorder={reorderOptions} className="flex flex-col gap-3" layoutScroll>
+        <Field data-invalid={validation.startsWith('Введите вопрос')}>
+          <FieldLabel htmlFor="poll-question">Вопрос</FieldLabel>
+          <textarea id="poll-question" rows={1} required maxLength={300} enterKeyHint="next"
+            className="max-h-36 min-h-11 w-full field-sizing-content resize-none rounded-lg border border-transparent bg-input/70 px-3 py-2.5 text-base leading-snug outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/20"
+            value={question} onChange={(event) => { setQuestion(event.target.value); setValidation('') }} />
+        </Field>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <FieldLabel>Варианты ответа</FieldLabel>
+            <span className="text-xs tabular-nums text-muted-foreground">{completedOptionsCount < 2 ? 'Минимум 2' : `${completedOptionsCount} из 12`}</span>
+          </div>
+          <Reorder.Group axis="y" values={options.map((item) => item.key)} onReorder={reorderOptions} className="flex flex-col gap-2" layoutScroll>
             <AnimatePresence initial={false}>
               {options.map((item, index) => <PollOptionRow key={item.key} item={item} index={index} notificationsEnabled={notificationThreshold !== null} inputRef={(node) => { if (node === null) optionInputRefs.current.delete(item.key); else optionInputRefs.current.set(item.key, node) }} onTextChange={updateOptionText} onUpdate={updateOption} onDelete={deleteOption} onMove={moveOption} />)}
             </AnimatePresence>
           </Reorder.Group>
         </div>
-        <FieldSet className="gap-0"><FieldLegend variant="label" className="mb-0 px-3">Настройки</FieldLegend>
-          <FieldGroup className="mt-2 gap-2 rounded-xl bg-card p-3 shadow-sm">
+        <FieldSet className="gap-0"><FieldLegend variant="label" className="mb-0">Настройки</FieldLegend>
+          <FieldGroup className="mt-1 gap-0 divide-y divide-border/70">
             <NotificationSetting threshold={notificationThreshold} onThresholdChange={updateThreshold} />
             <PollSetting id="poll-multiple-answers" label="Несколько ответов" icon={ListChecks} tone="multiple" checked={allowsMultipleAnswers} onCheckedChange={setAllowsMultipleAnswers} />
             <RevotingCapability />
@@ -370,8 +402,8 @@ export function PollEditor({ initialValues, templateName, onSave, saving }: Poll
         <FieldError>{validation}</FieldError>
       </FieldGroup>
     </div>
-    <div className="sheet-actions bg-muted/60 px-4 pt-3 pb-[calc(1rem+var(--tg-safe-bottom))]">
-      <Button type="submit" className="h-10 w-full" disabled={saving || completedOptionsCount < 2 || (isTemplate && !name.trim())}>
+    <div className="sheet-actions">
+      <Button type="submit" className="w-full" disabled={saving || !question.trim() || completedOptionsCount < 2 || (isTemplate && !name.trim())}>
         {isTemplate ? <><Save data-icon="inline-start" />{saving ? 'Сохранение…' : 'Сохранить шаблон'}</>
           : <><Send data-icon="inline-start" />{saving ? 'Публикация…' : 'Опубликовать опрос'}</>}
       </Button>

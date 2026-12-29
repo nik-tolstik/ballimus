@@ -28,7 +28,7 @@ function NativeTemporalInput({
 }) {
   return (
     <div className={cn(
-      'native-temporal-input-frame h-10 w-full min-w-0 overflow-hidden rounded-lg border border-transparent bg-input/70 px-2.5 shadow-inner transition-colors focus-within:ring-3 focus-within:ring-ring/45',
+      'native-temporal-input-frame h-11 w-full min-w-0 overflow-hidden rounded-lg border border-transparent bg-input/70 px-3 transition-colors focus-within:ring-3 focus-within:ring-ring/45',
       invalid && 'ring-3 ring-destructive/35',
       className,
     )}>
@@ -67,7 +67,7 @@ export function DatePicker({ value, onChange, invalid = false }: { readonly valu
       <div className="desktop-custom-date-picker">
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button type="button" variant="ghost" size="form" className="w-full justify-start bg-input/70 shadow-inner hover:bg-input/70 aria-expanded:bg-input/70 dark:bg-input/70 dark:hover:bg-input/70 dark:aria-expanded:bg-input/70" data-empty={date === undefined} aria-label="Дата матча" aria-invalid={invalid}>
+            <Button type="button" variant="ghost" size="form" className="h-11 w-full justify-start bg-input/70 hover:bg-input/70 aria-expanded:bg-input/70 dark:bg-input/70 dark:hover:bg-input/70 dark:aria-expanded:bg-input/70" data-empty={date === undefined} aria-label="Дата матча" aria-invalid={invalid}>
               <CalendarDays data-icon="inline-start" />
               <span className={cn('truncate', date === undefined && 'text-muted-foreground')}>{formatCalendarValue(value)}</span>
             </Button>

@@ -84,8 +84,8 @@ export function PollOptionVoters({ pollId, optionIndex, optionText }: PollOption
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button type="button" variant="ghost" size="icon" className="text-muted-foreground" aria-label={label} title={label}>
-          <UsersRound aria-hidden="true" />
+        <Button type="button" variant="ghost" size="icon" className="size-11 text-primary" aria-label={label} title={label}>
+          <UsersRound className="size-[18px]" aria-hidden="true" />
         </Button>
       </SheetTrigger>
       <SheetContent side="bottom" className="mx-auto w-full max-w-[480px] gap-0 rounded-t-2xl p-0">
@@ -93,7 +93,7 @@ export function PollOptionVoters({ pollId, optionIndex, optionText }: PollOption
           <SheetTitle className="text-lg">Кто выбрал вариант</SheetTitle>
           <SheetDescription className="break-words">{optionText}</SheetDescription>
         </SheetHeader>
-        <div className="px-4 pb-[max(1rem,calc(1rem+var(--tg-safe-bottom)))]">
+        <div className="min-h-0 overflow-y-auto px-4 pb-[max(1rem,calc(1rem+var(--tg-safe-bottom)))]">
           <VoterMentions pollId={pollId} optionIndex={optionIndex} />
         </div>
       </SheetContent>

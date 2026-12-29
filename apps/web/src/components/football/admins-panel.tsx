@@ -97,14 +97,14 @@ export function AdminsPanel() {
     <section className="flex flex-col gap-5">
       <form className="grid gap-2" onSubmit={addAdmin}>
         <Label htmlFor="admin-group-member">{manual ? 'Telegram ID участника' : 'Участник группы'}</Label>
-        <div className="flex gap-2">
+        <div className="flex flex-col gap-2 min-[410px]:flex-row">
           {manual ? <Input id="admin-group-member" inputMode="numeric" autoComplete="off" maxLength={16}
             value={manualId} disabled={pending || !admins.isSuccess} aria-invalid={formError !== ''}
             aria-describedby={formError === '' ? undefined : 'admin-member-error'}
             onChange={(event) => { setManualId(event.target.value); setFormError('') }} />
             : <Select value={selected?.telegramUserId ?? ''} onValueChange={(id) => { setSelectedId(id); setFormError('') }}
             disabled={pending || !admins.isSuccess || available.length === 0}>
-            <SelectTrigger id="admin-group-member" className="min-w-0 flex-1" aria-invalid={formError !== ''}
+            <SelectTrigger id="admin-group-member" className="min-h-11 w-full min-w-0 shadow-none min-[410px]:flex-1" aria-invalid={formError !== ''}
               aria-describedby={formError === '' ? undefined : 'admin-member-error'}>
               <SelectValue placeholder={group.isPending ? 'Загрузка…' : available.length === 0 ? 'Нет доступных участников' : 'Выберите участника'} />
             </SelectTrigger>
@@ -114,7 +114,7 @@ export function AdminsPanel() {
               </SelectItem>)}
             </SelectContent>
           </Select>}
-          <Button type="submit" className="h-10" disabled={!canGrant}>
+          <Button type="submit" className="h-11" disabled={!canGrant}>
             <Plus data-icon="inline-start" />Добавить
           </Button>
         </div>
@@ -139,8 +139,8 @@ export function AdminsPanel() {
             const member = members.find((entry) => entry.telegramUserId === id)
             const label = member === undefined ? id : memberLabel(member, members)
             return <li key={id} className="flex min-h-14 items-center justify-between gap-2 px-3">
-              <span className="min-w-0 truncate text-sm">{label}</span>
-              <Button type="button" variant="ghost" size="sm" disabled={pending} aria-label={`Отозвать доступ у ${label}`} onClick={() => setRevokeId(id)}>Отозвать</Button>
+              <span className="min-w-0 py-2 text-sm wrap-anywhere">{label}</span>
+              <Button type="button" variant="ghost" size="sm" className="h-11 text-destructive" disabled={pending} aria-label={`Отозвать доступ у ${label}`} onClick={() => setRevokeId(id)}>Отозвать</Button>
             </li>
           })}
         </ul>

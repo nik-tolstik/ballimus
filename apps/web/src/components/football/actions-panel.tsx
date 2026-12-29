@@ -4,6 +4,7 @@ import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { PanelHeading } from './panel-heading'
 import { AdminsPanel } from './admins-panel'
 
 const themes = [
@@ -22,7 +23,7 @@ interface ActionsPanelProps {
 export function ActionsPanel({ canManageAdmins, canSendWeather, weatherPending, onSendWeather }: ActionsPanelProps) {
   const { theme, setTheme } = useTheme()
   return <section className="flex flex-col gap-5">
-    <h1 className="text-2xl font-semibold tracking-tight">Действия</h1>
+    <PanelHeading title="Действия" />
     <div className="grid gap-2">
       <h2 id="theme-label" className="px-1 text-sm font-medium">Тема</h2>
       <ToggleGroup
@@ -41,8 +42,8 @@ export function ActionsPanel({ canManageAdmins, canSendWeather, weatherPending, 
         ))}
       </ToggleGroup>
     </div>
-    {canSendWeather || canManageAdmins ? <div className="flex flex-col rounded-xl bg-card px-1 shadow-sm">
-      {canSendWeather ? <Button type="button" variant="ghost" className="h-16 justify-start gap-3" disabled={weatherPending} onClick={onSendWeather}>
+    {canSendWeather || canManageAdmins ? <div className="surface flex flex-col px-1">
+      {canSendWeather ? <Button type="button" variant="ghost" className="h-16 justify-start gap-3 text-[15px]" disabled={weatherPending} onClick={onSendWeather}>
         <span className="grid size-9 place-items-center rounded-lg bg-primary/10 text-primary"><CloudSun className="size-5" /></span>
         Отправить погоду
         <Send className="ml-auto text-muted-foreground" />
@@ -50,13 +51,13 @@ export function ActionsPanel({ canManageAdmins, canSendWeather, weatherPending, 
       {canManageAdmins && canSendWeather ? <div className="mr-3 ml-[58px] h-px bg-border" /> : null}
       {canManageAdmins ? <Sheet>
         <SheetTrigger asChild>
-          <Button type="button" variant="ghost" className="h-16 justify-start gap-3">
+          <Button type="button" variant="ghost" className="h-16 justify-start gap-3 text-[15px]">
             <span className="grid size-9 place-items-center rounded-lg bg-chart-4/10 text-chart-4"><UserRoundCog className="size-5" /></span>
             Администраторы
             <ChevronRight className="ml-auto size-5 text-muted-foreground" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="bottom" className="mx-auto max-h-[92svh] w-full max-w-[480px] gap-0 rounded-t-2xl p-0 [&>[data-slot=sheet-close]]:top-6" aria-describedby={undefined}>
+        <SheetContent side="bottom" className="mx-auto max-h-[92svh] w-full max-w-[480px] gap-0 rounded-t-2xl p-0" aria-describedby={undefined}>
           <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-muted-foreground/35" />
           <SheetHeader className="pt-3"><SheetTitle className="text-lg">Администраторы</SheetTitle></SheetHeader>
           <div className="min-h-0 overflow-y-auto px-4 pb-[calc(1rem+var(--tg-safe-bottom))]">

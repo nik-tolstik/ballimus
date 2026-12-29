@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { BarChart3, CalendarDays, LayoutGrid, MapPinned } from 'lucide-react'
 
 export type Tab = 'matches' | 'polls' | 'venues' | 'actions'
@@ -24,24 +24,17 @@ export function TabBar({ value, onChange }: {
           <button
             key={tabValue}
             type="button"
-            className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="relative isolate flex min-h-14 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary"
             onClick={() => onChange(tabValue)}
             aria-current={active ? 'page' : undefined}
           >
-            <Icon className={active ? 'size-5 text-primary' : 'size-5'} aria-hidden="true" />
-            <span className={active ? 'text-primary' : undefined}>{label}</span>
-            <AnimatePresence>
-              {active && (
-                <motion.span
-                  layoutId="active-tab"
-                  className="absolute top-0 h-0.5 w-8 rounded-full bg-primary"
-                  initial={reduceMotion ? false : { opacity: 0, scaleX: 0.5 }}
-                  animate={{ opacity: 1, scaleX: 1 }}
-                  exit={reduceMotion ? {} : { opacity: 0 }}
-                  transition={{ duration: 0.18, ease: 'easeOut' }}
-                />
-              )}
-            </AnimatePresence>
+            {active ? <motion.span
+              layoutId="active-tab"
+              className="absolute inset-0 -z-10 rounded-lg bg-accent"
+              transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
+            /> : null}
+            <Icon className="size-[22px]" strokeWidth={active ? 2.25 : 1.8} aria-hidden="true" />
+            <span>{label}</span>
           </button>
         )
       })}

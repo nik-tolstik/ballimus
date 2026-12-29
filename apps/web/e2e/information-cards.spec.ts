@@ -186,8 +186,9 @@ test('shows static information cards without roster or voting controls', async (
   await expect(page.locator('nav[aria-label="Основная навигация"] > button')).toHaveText(['Опросы', 'Матчи', 'Места', 'Действия'])
   await page.getByRole('button', { name: 'Матчи', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Матчи', exact: true })).toBeVisible()
-  await expect(page.getByText('Среда, 12 августа · 20:00-21:30', { exact: true })).toBeVisible()
-  const mapLink = page.getByRole('link', { name: 'BOX365 Пушкинская · В помещении', exact: true })
+  await expect(page.getByRole('heading', { name: 'Среда, 12 августа', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '20:00–21:30', exact: true })).toBeVisible()
+  const mapLink = page.getByRole('link', { name: 'На карте — BOX365 Пушкинская', exact: true })
   await expect(mapLink).toHaveAttribute('href', venue.mapUrl)
   await page.context().route(`${venue.mapUrl}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<title>Map</title>' }))
   const mapPage = page.waitForEvent('popup')
@@ -301,6 +302,20 @@ test('directs a group member who needs access to the owner', async ({ page }) =>
   await expect(page.getByRole('navigation', { name: 'Основная навигация' })).toHaveCount(0)
 })
 
+test('preserves match edits after a failed save', async ({ page }) => {
+  await mockOwnerApp(page)
+  await page.route('**/v1/matches/1', (route) => route.fulfill({ status: 503, json: {} }))
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Матчи', exact: true }).click()
+  await page.getByRole('button', { name: 'Открыть матч Среда, 12 августа · 20:00-21:30' }).click()
+  await expect(page.getByRole('heading', { name: 'Редактировать матч' })).toBeFocused()
+  const duration = page.getByLabel('Длительность матча в минутах')
+  await duration.fill('120')
+  await page.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(page.getByText('Не удалось выполнить запрос. Попробуйте ещё раз.')).toBeVisible()
+  await expect(duration).toHaveValue('120')
+})
+
 test('archives a match, repeats it, and permanently deletes an archived record', async ({ page }) => {
   const mocked = await mockOwnerApp(page)
   await page.goto('/')
@@ -368,7 +383,7 @@ test('sends current weather after its confirmation and keeps the venue catalog a
   await page.getByRole('button', { name: 'Места', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Места', exact: true })).toBeVisible()
   await expect(page.getByText('BOX365 Пушкинская', { exact: true })).toBeVisible()
-  const mapLink = page.getByRole('link', { name: 'В помещении', exact: true })
+  const mapLink = page.getByRole('link', { name: 'На карте — BOX365 Пушкинская', exact: true })
   await expect(mapLink).toHaveAttribute('href', venue.mapUrl)
   await page.context().route(`${venue.mapUrl}**`, (route) => route.fulfill({ contentType: 'text/html', body: '<title>Map</title>' }))
   const mapPage = page.waitForEvent('popup')
@@ -422,8 +437,8 @@ test('creates a native poll with an option threshold notification', async ({ pag
   const creationAnimation = await page.evaluate(async () => {
     const samples: { createdTop: number; draftTop: number; draftHeight: number }[] = []
     for (let frame = 0; frame < 10; frame += 1) {
-      const createdRow = document.querySelector('input[aria-label="Вариант 1"]')?.closest('li')
-      const draftRow = document.querySelector('input[aria-label="Новый вариант"]')?.closest('li')
+      const createdRow = document.querySelector('[aria-label="Вариант 1"]')?.closest('li')
+      const draftRow = document.querySelector('[aria-label="Новый вариант"]')?.closest('li')
       if (createdRow === null || createdRow === undefined || draftRow === null || draftRow === undefined) throw new Error('Poll option animation rows are unavailable')
       const createdRect = createdRow.getBoundingClientRect()
       const draftRect = draftRow.getBoundingClientRect()
@@ -473,11 +488,11 @@ test('creates a native poll with an option threshold notification', async ({ pag
   const deletionAnimation = await page.evaluate(async () => {
     const samples: { groupHeight: number; deletedHeight: number | null; maxOverflow: number }[] = []
     for (let frame = 0; frame < 16; frame += 1) {
-      const group = document.querySelector('input[aria-label="Новый вариант"]')?.closest('ul')
+      const group = document.querySelector('[aria-label="Новый вариант"]')?.closest('ul')
       if (group === null || group === undefined) throw new Error('Poll option group is unavailable during deletion')
       const groupRect = group.getBoundingClientRect()
       const rows = [...group.querySelectorAll(':scope > li')]
-      const deletedRow = group.querySelector('input[aria-label="Вариант 3"]')?.closest('li')
+      const deletedRow = group.querySelector('[aria-label="Вариант 3"]')?.closest('li')
       const overflow = rows.flatMap((row) => {
         const rect = row.getBoundingClientRect()
         return [rect.bottom - groupRect.bottom, groupRect.top - rect.top]
@@ -642,6 +657,48 @@ test('keeps the editor open if saving a live poll as a template fails', async ({
   expect(mocked.notificationSettingsRequests).toEqual([])
 })
 
+test('opens shortcuts from a poll card and keeps the draft after a failed request', async ({ page }) => {
+  const mocked = await mockOwnerApp(page, { existingPoll: true })
+  const keys: string[] = []
+  await page.route('**/v1/polls', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    keys.push(route.request().headers()['idempotency-key'] ?? '')
+    return keys.length === 1 ? route.fulfill({ status: 503, json: {} }) : route.fallback()
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: `История голосов — ${poll.question}` }).click()
+  await expect(page.getByRole('heading', { name: 'История голосов' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: `Повторить опрос — ${poll.question}` }).click()
+  await expect(page.getByRole('heading', { name: 'Новый опрос' })).toBeFocused()
+  const question = page.getByLabel('Вопрос', { exact: true })
+  await expect(question).toHaveValue(poll.question)
+  await question.fill('Кто играет завтра?')
+  await question.press('Enter')
+  const firstOption = page.getByLabel('Вариант 1', { exact: true })
+  await expect(firstOption).toBeFocused()
+  await firstOption.press('Enter')
+  await expect(page.getByLabel('Вариант 2', { exact: true })).toBeFocused()
+  expect(keys).toEqual([])
+
+  const threshold = page.getByLabel('Количество для оповещения')
+  await threshold.fill('14')
+  const notifications = page.getByRole('switch', { name: 'Оповестить о количестве' })
+  await notifications.click()
+  await notifications.click()
+  await expect(threshold).toHaveValue('14')
+
+  const publish = page.getByRole('button', { name: 'Опубликовать опрос' })
+  await publish.click()
+  await expect(page.getByText('Не удалось выполнить запрос. Попробуйте ещё раз.')).toBeVisible()
+  await expect(question).toHaveValue('Кто играет завтра?')
+  await publish.click()
+  await expect(question).toHaveCount(0)
+  expect(keys[0]).toBeTruthy()
+  expect(keys).toEqual([keys[0], keys[0]])
+  expect(mocked.pollRequests).toHaveLength(1)
+})
+
 test('repeats an active poll and an archived poll into the creation form', async ({ page }) => {
   const mocked = await mockOwnerApp(page, { existingPoll: true })
   await page.goto('/')
@@ -738,6 +795,8 @@ test('shows paginated vote history for active polls and an empty archive history
 
   await page.getByRole('button', { name: 'Опросы', exact: true }).click()
   await page.getByRole('button', { name: `Открыть опрос ${poll.question}`, exact: true }).click()
+  const firstBell = page.getByRole('button', { name: 'Оповещение для варианта 1', exact: true })
+  await firstBell.click()
   await page.getByRole('button', { name: 'История голосов', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'История голосов', exact: true })).toBeVisible()
   await expect(page.getByText('Иван Иванов @player_one', { exact: true })).toHaveCount(2)
@@ -747,6 +806,8 @@ test('shows paginated vote history for active polls and an empty archive history
   await expect(page.getByText('Проголосовал: Буду', { exact: true })).toBeVisible()
   await expect.poll(() => mocked.voteHistoryRequests.map((url) => new URL(url).searchParams.get('cursor'))).toEqual([null, '10'])
 
+  await page.keyboard.press('Escape')
+  await expect(firstBell).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Архив опросов', exact: true }).click()
   await page.getByRole('button', { name: 'Открыть архивный опрос Архивный опрос?', exact: true }).click()
